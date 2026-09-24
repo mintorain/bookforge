@@ -921,6 +921,14 @@ TOC_LAYOUTS = {
         "size_cap_pt": 16.0,
         "_why": "번호 칼럼 14mm + 제목 + 우단 쪽번호, 리더 점선 없음(theme.typ:297 선언)",
     },
+    "flow-part-grouped": {
+        "styles": ("practical-a5",),
+        "max_levels": 1,
+        "leader": False,
+        "size_cap_pt": 24.0,
+        "_why": "다면 흐름 목차 · 장 레벨만 · 파트 그룹 헤더 + 번호 칩 + 우단 폴리오(그리드 상단 정렬) · 리더 없음 "
+                "(practical-a5 파생 팩)",
+    },
     "flush-single-level": {
         "styles": ("essay",),
         "max_levels": 1,

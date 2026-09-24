@@ -960,7 +960,10 @@ def main():
     # ---- G14 목차·디자인 정합 (tocgate.py) ----
     from tocgate import run as g14_run
     g14_doc = fitz.open(pdf)  # 본 doc은 page_texts 추출 후 닫혔음
-    g14 = g14_run(g14_doc, outline, ch_starts, book, tokens, tocplan=plan)
+    # 목차 쪽번호 축은 제목 순서와 1:1 정렬된 장 시작 면이 필요하다 — ch_starts는 set 기반이라
+    # 런인(개면 없는) 팩에서 두 장이 같은 면에서 시작하면 인덱스가 밀린다(practical-a5 실측).
+    ch_pages_aligned = [p for (_, p) in lvl1 if 1 <= p <= n]
+    g14 = g14_run(g14_doc, outline, ch_pages_aligned or ch_starts, book, tokens, tocplan=plan)
     g14_doc.close()
     report["gates"]["G14-A"] = g14["A"]
     report["gates"]["G14-B"] = g14["B"]
