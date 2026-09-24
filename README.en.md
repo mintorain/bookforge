@@ -4,7 +4,7 @@
 
 [한국어](README.md)
 
-> **Maintained by [mintorain](https://github.com/mintorain) (Duon Education)** — this repository is a fork of [gongnyang/bookforge](https://github.com/gongnyang/bookforge) (original author gongnyang, MIT). The original features are unchanged; this fork adds the `practical-a5` style pack for A5 practical books and a gate fix (see "What this fork adds").
+> **Maintained by [mintorain](https://github.com/mintorain) (Duon Education)** — this repository is a fork of [gongnyang/bookforge](https://github.com/gongnyang/bookforge) (original author gongnyang, MIT). The original features are unchanged; this fork adds the `practical-a5` style pack for A5 practical books and a gate fix (see "What this fork adds"; full log in [CHANGELOG-FORK.md](CHANGELOG-FORK.md)). Copyright and third-party licenses: [NOTICE.md](NOTICE.md).
 
 bookforge produces PDFs with real book anatomy — cover, leader-dot TOC, chapter openers, running heads, colophon. Content is written in plain Markdown; typesetting is owned by six style packs and deterministic scripts; quality is physically enforced by QC gates — a PDF that fails the gates cannot exist in `final/`. Page breaking, filling, and intentional whitespace follow a pagination rulebook ([references/pagination.md](references/pagination.md)) distilled from measurements of commercial books; density gates catch both unjustified emptiness and forced filler.
 
@@ -158,7 +158,9 @@ Thresholds and remedies are canonically defined in [references/pagination.md](re
 | `scripts/g16_tokens.py` | registers the `flow-part-grouped` TOC layout |
 | `scripts/qc_gate.py` | fixes G14 TOC page checks shifting by one when two chapters start on the same page |
 
-`practical-a5` uses KoPubWorld Dotum, which is not redistributable and is not in the repo. Place `assets/fonts/KoPubWorldDotum-{Light,Medium,Bold}.ttf` yourself before building.
+Key upgrades: run-in chapter heads, full-page part dividers, unsplit short prompt panels, author card and QR back-matter page, automatic table column widths, a 24-line baseline grid. Typst pitfalls found while typesetting (hidden-heading spacing, non-converging layout, full-bleed detection) and their fixes are in [CHANGELOG-FORK.md](CHANGELOG-FORK.md).
+
+`practical-a5` uses KoPubWorld Dotum. Its license from the Korea Publisher Society restricts redistribution, so the fonts are not in the repo. Download them from the official site into `assets/fonts/KoPubWorldDotum-{Light,Medium,Bold}.ttf`. If you plan to sell ebooks that embed the font, check the license's commercial-use clause first ([NOTICE.md](NOTICE.md) §3).
 
 ## Structure
 
@@ -182,4 +184,4 @@ Generated-image policy: cover and body art use **text-free generated images** on
 
 ## License
 
-Code and docs: MIT — original copyright © 2026 gongnyang ([LICENSE](LICENSE)), fork additions © 2026 mintorain. Bundled fonts: each font's OFL 1.1 ([notice](assets/fonts/LICENSES.md)). The nine example PDFs are demo output of the skill.
+Code and docs: MIT — original copyright © 2026 gongnyang ([LICENSE](LICENSE)), fork additions © 2026 mintorain. Full notice in [NOTICE.md](NOTICE.md). Bundled fonts: each font's OFL 1.1 ([notice](assets/fonts/LICENSES.md)). The nine example PDFs are upstream demo output of the skill. KoPubWorld fonts are not bundled; © Korea Publisher Society, under its own license.

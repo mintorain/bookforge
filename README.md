@@ -4,7 +4,7 @@
 
 [English](README.en.md)
 
-> **유지 관리: [mintorain](https://github.com/mintorain) (두온교육)** — 이 저장소는 [gongnyang/bookforge](https://github.com/gongnyang/bookforge)(원 저작자 gongnyang, MIT)의 포크입니다. 원본 기능은 그대로 두고, A5 판형 실용서용 스타일 팩 `practical-a5`와 게이트 수정을 더했습니다(아래 「이 포크에서 추가한 것」).
+> **유지 관리: [mintorain](https://github.com/mintorain) (두온교육)** — 이 저장소는 [gongnyang/bookforge](https://github.com/gongnyang/bookforge)(원 저작자 gongnyang, MIT)의 포크입니다. 원본 기능은 그대로 두고, A5 판형 실용서용 스타일 팩 `practical-a5`와 게이트 수정을 더했습니다(아래 「이 포크에서 추가한 것」, 전체 기록은 [CHANGELOG-FORK.md](CHANGELOG-FORK.md)). 저작권·제3자 라이선스는 [NOTICE.md](NOTICE.md)를 보세요.
 
 표지·리더선 목차·장 도비라·러닝 헤드·판권면까지 실제 단행본의 해부 구조를 갖춘 PDF를 만듭니다. 콘텐츠는 마크다운으로만 쓰고, 조판은 스타일 팩 6종과 스크립트가 전담하며, 품질은 QC 게이트가 물리적으로 강제합니다 — 게이트를 통과하지 못한 PDF는 `final/`에 존재할 수 없습니다. 페이지를 어떻게 나누고, 채우고, 비우는지는 상업 단행본 실측에 기반한 배치 규칙서([references/pagination.md](references/pagination.md))가 정하며, 밀도 게이트가 "이유 없는 비움"과 "억지 채움"을 수치로 잡아냅니다.
 
@@ -158,7 +158,9 @@ python3 scripts/qc_gate.py mybook      # 게이트 통과 시에만 → final/my
 | `scripts/g16_tokens.py` | 목차 레이아웃 `flow-part-grouped` 등록 |
 | `scripts/qc_gate.py` | 두 장이 같은 쪽에서 시작할 때 G14 목차 쪽번호 검사가 한 칸씩 밀리던 문제 수정 |
 
-`practical-a5`는 KoPubWorld 돋움을 씁니다. 이 서체는 재배포 조건 때문에 저장소에 넣지 않았으니, 빌드 전에 `assets/fonts/KoPubWorldDotum-{Light,Medium,Bold}.ttf`로 직접 넣어 주세요.
+주요 업그레이드: 장마다 새 면을 쓰지 않는 런인 장 머리, 부 전면 간지, 짧은 프롬프트 패널 비분할, 저자 카드·QR 부속 면, 표 열 자동 배분, 24행 격자 행간. 조판하며 찾은 Typst 함정(숨은 제목 간격, 레이아웃 비수렴, 전면 색면 인식)과 그 해법은 [CHANGELOG-FORK.md](CHANGELOG-FORK.md)에 정리했습니다.
+
+`practical-a5`는 KoPubWorld 돋움을 씁니다. 이 서체는 한국출판인회의 약관상 재배포 조건이 있어 저장소에 넣지 않았습니다. 공식 배포처에서 받아 `assets/fonts/KoPubWorldDotum-{Light,Medium,Bold}.ttf`로 넣어 주세요. 서체를 넣은 전자책을 판매하려면 약관의 상업 이용 조항을 먼저 확인하세요([NOTICE.md](NOTICE.md) §3).
 
 ## 구조
 
@@ -182,4 +184,4 @@ examples/           예시 9권 PDF + 쇼케이스 36컷
 
 ## 라이선스
 
-코드·문서: MIT — 원 저작권 © 2026 gongnyang([LICENSE](LICENSE)), 포크 추가분 © 2026 mintorain. 동봉 폰트: 각 폰트의 OFL 1.1 ([고지](assets/fonts/LICENSES.md)). 예시 PDF 9종은 스킬 데모 산출물입니다.
+코드·문서: MIT — 원 저작권 © 2026 gongnyang([LICENSE](LICENSE)), 포크 추가분 © 2026 mintorain. 고지 전문은 [NOTICE.md](NOTICE.md). 동봉 폰트: 각 폰트의 OFL 1.1 ([고지](assets/fonts/LICENSES.md)). 예시 PDF 9종은 원본 저장소의 스킬 데모 산출물입니다. KoPubWorld 서체는 동봉하지 않으며 © 한국출판인회의, 자체 약관을 따릅니다.
