@@ -52,19 +52,15 @@
   (label: none, num: none, chip: none)
 }
 
-// ---- 표지: 사용자 제공 이미지(assets/cover.png) 풀폭 + 상하 레터박스 --------------
-// 이미지 비율(0.7725)이 A5(0.705)보다 넓어 크롭하면 상하단 문자가 잘린다 — 폭 맞춤 후
-// 남는 높이는 이미지 가장자리색으로 채운다. 텍스트 블록 없음(G3 대상 아님).
+// ---- 표지: 사용자 제공 이미지(assets/cover.png)를 판형 안에 통째로(contain) ----------
+// 이미지 비율이 A5(0.705)와 달라도 자르지 않는다 — 남는 여백은 이미지 가장자리색(book.json
+// cover_bg, 기본 #00162c)으로 채운다. 표지 글자가 가장자리 가까이 있어 크롭은 금지.
 #let cover-image(meta) = {
   let t = TT
-  page(margin: 0mm, header: none, footer: none, fill: c-cover-bg, {
+  page(margin: 0mm, header: none, footer: none, fill: rgb(meta.at("cover_bg", default: "#00162c")), {
     if "_cover_art" in meta {
-      context {
-        let im = image(meta._cover_art, width: t.trim.w)
-        let h = measure(im).height
-        let dy = calc.max(0mm, (t.trim.h - h) / 2)
-        place(top + left, dy: dy, im)
-      }
+      place(center + horizon,
+        image(meta._cover_art, width: t.trim.w, height: t.trim.h, fit: "contain"))
     } else {
       // 폴백: 벡터 타이포 표지
       set par(justify: false, first-line-indent: 0em)
@@ -103,78 +99,139 @@
       text(weight: "bold", meta.author)
       text(" 지음")
     }
-    v(4mm)
-    text(size: 8.5pt, weight: "bold", tracking: 0.14em, fill: t.muted,
-      meta.at("publisher", default: "bookforge"))
+    v(6mm)
+    if "publisher_logo" in meta {
+      image("../../assets/" + meta.publisher_logo, height: 8.5mm)
+    } else {
+      text(size: 8.5pt, weight: "bold", tracking: 0.14em, fill: t.muted,
+        meta.at("publisher", default: "bookforge"))
+    }
     v(8%)
   })
 }
 
-// ---- 판권면 (두온교육 표기 + 조판 크레딧) ---------------------------------------
+// ---- 판권면: 출판사 판권 양식(book.json colophon 객체) + 출판사 로고 -------------------
+// colophon 객체가 없으면 기본 표기(제목·지은이·펴낸곳·발행일)만 싣는다.
 #let colophon(meta, t) = {
   pagebreak(weak: true)
   page(header: none, footer: none, {
-    set text(font: t.sans-font, size: 8pt, fill: t.muted)
-    set par(first-line-indent: 0em, justify: false, leading: 0.7em)
+    set text(font: t.sans-font, size: 8.6pt, fill: t.ink)
+    set par(first-line-indent: 0em, justify: false, leading: 0.75em, spacing: 0.9em)
+    let c = meta.at("colophon", default: (:))
     v(1fr)
-    line(length: 30%, stroke: 0.5pt + t.muted)
-    v(6pt)
-    text(size: 9.5pt, fill: t.ink, weight: "bold", meta.title)
-    if "subtitle" in meta and meta.subtitle != none [ — #meta.subtitle]
-    linebreak()
-    if "author" in meta [지은이 #meta.author]
-    linebreak()
-    if "publisher" in meta [펴낸곳 #meta.publisher]
-    linebreak()
-    if "date" in meta [초판 발행 #meta.date]
-    linebreak()
-    [판형 148 × 210 mm(A5) · 전자책 PDF]
-    linebreak()
-    [조판 bookforge 자동 조판 파이프라인 · practical-a5 스타일]
-    linebreak()
-    [본문·표제 서체 KoPubWorld 돋움체]
-    linebreak()
-    [이 책의 내용은 조사 시점 기준이며, 인용·수치는 본문 표기 출처를 따릅니다.]
+    text(size: 13pt, weight: "bold", tracking: -0.02em, meta.title)
+    if "subtitle" in meta and meta.subtitle != none {
+      linebreak()
+      text(size: 9pt, fill: t.muted, meta.subtitle)
+    }
+    v(5mm)
+    line(length: 100%, stroke: 0.5pt + c-rule)
+    v(3mm)
+    let row(k, v) = (text(fill: t.muted, k), v)
+    let rows = ()
+    if "issued" in c { rows += row("발행일", c.issued) }
+    if "author" in meta { rows += row("지은이", meta.author) }
+    if "editor" in c { rows += row("편집", c.editor) }
+    if "issuer" in c { rows += row("발행인", c.issuer) }
+    rows += row("펴낸곳", c.at("publisher_full", default: meta.at("publisher", default: "")))
+    if "registration" in c { rows += row("출판등록", c.registration) }
+    if "address" in c { rows += row("주소", c.address) }
+    if "phone" in c { rows += row("대표전화", c.phone) }
+    if "website" in c { rows += row("홈페이지", c.website) }
+    if "isbn" in c { rows += row("ISBN", c.isbn) }
+    grid(columns: (17mm, 1fr), row-gutter: 2.4mm, column-gutter: 2mm, ..rows)
+    v(3mm)
+    line(length: 100%, stroke: 0.5pt + c-rule)
+    v(3mm)
+    if "rights" in c { text(size: 8pt, fill: t.muted, c.rights) }
+    if "font_note" in c { linebreak(); text(size: 7.5pt, fill: t.muted, c.font_note) }
+    if "publisher_logo" in meta {
+      v(7mm)
+      image("../../assets/" + meta.publisher_logo, height: 8mm)
+    }
+    v(6mm)
   })
 }
 
-// ---- 목차: 다면 흐름 · 장 레벨만 · 파트 그룹 헤더 · 폴리오는 첫 행 우단(그리드 상단 정렬) --
-#let a5-toc(meta, t, title: "차례") = {
-  page(header: none, footer: none, {
-    set par(justify: false, first-line-indent: 0em)
-    show link: it => text(fill: t.ink, it)
-    text(font: t.sans-font, size: 8pt, weight: "bold", tracking: 0.26em, fill: c-deep, "CONTENTS")
-    v(2mm)
-    text(font: t.display-font, size: 23pt, weight: "bold", tracking: -0.03em, fill: t.ink, title)
-    v(4mm)
-    rect(width: 100%, height: 0.6pt, fill: c-brand)
-    v(3mm)
-    context {
-      let items = query(selector(<bf-part>).or(<bf-ch>))
-      for it in items {
-        let val = it.value
-        if val.kind == "part" {
-          v(4.6mm, weak: true)
-          block(width: 100%, sticky: true, {
-            text(font: t.sans-font, size: 7.5pt, weight: "bold", tracking: 0.18em, fill: c-deep, val.label)
-            h(2.4mm)
-            text(font: t.sans-font, size: 9.5pt, weight: "bold", fill: c-brand, val.title)
-          })
-          v(1.8mm, weak: true)
-        } else {
-          let pno = counter(page).at(it.location()).first()
-          block(width: 100%, above: 2.4mm, below: 2.4mm, breakable: false,
-            link(it.location(), grid(
-              columns: (8mm, 1fr, 9mm), column-gutter: 2mm,
-              align: (left + top, left + top, right + top),
-              text(font: t.sans-font, size: 8pt, weight: "bold", fill: c-deep,
-                number-width: "tabular", if val.chip != none { val.chip } else { "" }),
-              text(font: t.sans-font, size: 9.3pt, weight: "medium", fill: t.ink, val.title),
-              text(font: t.sans-font, size: 9.3pt, weight: "medium", fill: t.ink,
-                number-width: "tabular", str(pno)))))
-        }
-      }
+// ---- 목차: 정확히 두 면 · 판면 위아래 꽉 채움(행 사이 1fr 분배) · 장 레벨만 · 부 그룹 --------
+// 면 나눔 위치는 부 경계 중 두 면 분량이 가장 비슷해지는 곳을 자동 선택한다(1면은 표제 몫을 뺀다).
+// 행 = [번호 칩 · 제목 · 쪽번호], 쪽번호는 제목 첫 줄과 같은 기준선(그리드 상단 정렬).
+#let toc-head-units = 6.5       // 1면 표제 블록이 차지하는 분량(행 단위 환산)
+#let toc-split(items) = {
+  let w = items.map(it => if it.value.kind == "part" { 1.9 } else { 1.0 })
+  let total = w.sum()
+  let best = calc.quo(items.len(), 2)
+  let bd = none
+  for (i, it) in items.enumerate() {
+    if it.value.kind == "part" and i > 0 {
+      let a = w.slice(0, i).sum() + toc-head-units
+      let d = calc.abs(a - (total - w.slice(0, i).sum()))
+      if bd == none or d < bd { bd = d; best = i }
     }
+  }
+  best
+}
+
+#let toc-row(it, t) = {
+  let val = it.value
+  if val.kind == "part" {
+    block(width: 100%, breakable: false, above: 0pt, below: 0pt, {
+      grid(columns: (auto, 1fr), column-gutter: 3mm, align: (left + horizon, left + horizon),
+        box(fill: c-brand, radius: 1.2mm, inset: (x: 2.2mm, y: 1.3mm),
+          text(font: t.sans-font, size: 7.3pt, weight: "bold", tracking: 0.16em, fill: white, val.label)),
+        text(font: t.sans-font, size: 10.5pt, weight: "bold", fill: c-brand, val.title))
+      v(1.8mm)
+      line(length: 100%, stroke: 0.5pt + c-brand.transparentize(55%))
+    })
+  } else {
+    let pno = counter(page).at(it.location()).first()
+    block(width: 100%, breakable: false, above: 0pt, below: 0pt,
+      link(it.location(), grid(
+        columns: (9mm, 1fr, 10mm), column-gutter: 2.2mm,
+        align: (left + top, left + top, right + top),
+        if val.chip != none {
+          box(inset: (y: 0.2mm), text(font: t.sans-font, size: 9pt, weight: "bold", fill: c-brand,
+            number-width: "tabular", val.chip))
+        } else {
+          box(inset: (top: 1.3mm), rect(width: 3mm, height: 0.8pt, fill: c-rule))
+        },
+        text(font: t.sans-font, size: 10pt, weight: "medium", fill: t.ink, val.title),
+        text(font: t.sans-font, size: 10pt, weight: "bold", fill: c-deep,
+          number-width: "tabular", str(pno)))))
+  }
+}
+
+// 한 면 분량: 행 사이를 1fr(부 앞은 2.2fr)로 나눠 주어진 높이를 위아래 꽉 채운다
+#let toc-column(items, t, height) = block(width: 100%, height: height, breakable: false, {
+  set par(justify: false, first-line-indent: 0em, leading: 0.55em, spacing: 0pt)
+  show link: it => text(fill: t.ink, it)
+  for (i, it) in items.enumerate() {
+    if i > 0 { v(if it.value.kind == "part" { 2.2fr } else { 1fr }) }
+    toc-row(it, t)
+  }
+})
+
+#let a5-toc(meta, t, title: "차례") = {
+  let body-h = t.trim.h - t.margin.top - t.margin.bottom
+  let head-h = 33mm
+  page(header: none, footer: none, context {
+    let items = query(selector(<bf-part>).or(<bf-ch>))
+    let k = toc-split(items)
+    set par(justify: false, first-line-indent: 0em)
+    // 표제 블록은 고정 좌표로(흐름 배치는 23pt 표제의 행 상자 때문에 괘선이 글자에 붙었다)
+    block(height: head-h, width: 100%, below: 0pt, {
+      place(top + left, text(font: t.sans-font, size: 8pt, weight: "bold", tracking: 0.26em,
+        fill: c-deep, "CONTENTS"))
+      place(top + left, dy: 6.5mm, text(font: t.display-font, size: 23pt, weight: "bold",
+        tracking: -0.03em, fill: t.ink, top-edge: "cap-height", title))
+      place(top + left, dy: 24mm, rect(width: 100%, height: 1.6pt, fill: c-brand))
+    })
+    toc-column(items.slice(0, k), t, body-h - head-h)
+  })
+  page(header: none, footer: none, context {
+    let items = query(selector(<bf-part>).or(<bf-ch>))
+    let k = toc-split(items)
+    toc-column(items.slice(k), t, body-h)
   })
 }
 
@@ -324,7 +381,7 @@
       }
       body
       v(5mm)
-      image("../../assets/qr.png", width: 34mm)
+      image("../../assets/qr.png", width: 42mm)   // 스캔 편의 + 단독 면 카드 높이 확보
     })
   })
 }
@@ -374,9 +431,10 @@
           h(2mm)
         }
         v.title
+        h(1fr)
+        text(size: 8pt, weight: "bold", fill: t.brand, number-width: "tabular", str(pn))
       }
-      h(1fr)
-      text(size: 8pt, weight: "bold", fill: t.brand, number-width: "tabular", str(pn))
+      // 첫 장 이전(저자 소개 등 앞부속)은 쪽번호를 싣지 않는다
     },
     header: none,
   )
@@ -443,19 +501,41 @@
 
 // ---- baked helpers for converter output ------------------------------------
 // ---- 저자 프로필 카드 (::: quote — 저자 소개 전용): 단독 면이므로 급수·행간을 키워 면을 채운다 ----
-#let author-card(body) = block(
+#let author-card-box(body) = block(
   width: 100%, breakable: false, fill: c-pale, radius: 3mm,
   inset: (x: 9mm, y: 9mm), above: grid-pitch, below: 1.5 * grid-pitch, {
-    set par(spacing: 1.25em, leading: 1.0em, first-line-indent: 0em, justify: false)
+    set par(spacing: 1.6em, leading: 1.0em, first-line-indent: 0em, justify: false)
     set text(font: TT.sans-font, size: 10.5pt, fill: TT.ink)
     rect(width: 12mm, height: 1.4pt, fill: c-brand)
     v(4mm)
-    body
+    // assets/author.png(또는 .jpg)가 있으면 오른쪽 위에 저자 사진
+    let photo = meta.at("author_photo", default: none)
+    if photo != none {
+      grid(columns: (1fr, 27mm), column-gutter: 5mm, align: (left + top, right + top),
+        body, image("../../assets/" + photo, width: 27mm))
+    } else { body }
   })
+
+// 저자 소개는 장이 아닌 앞부속 면: 표제를 카드가 직접 그리고, 카드 뒤에서 개면한 뒤 본문 쪽번호를 1로 시작한다.
+#let author-card(title, body) = {
+  if title != none {
+    block(width: 100%, breakable: false, below: 1.2 * grid-pitch, {
+      set par(justify: false, first-line-indent: 0em, leading: 0.45em, spacing: 0pt)
+      grid(columns: (1fr, auto), column-gutter: 2.5mm, align: (left + horizon, right + horizon),
+        rect(width: 100%, height: 1.6pt, fill: c-brand),
+        text(font: TT.display-font, size: 7.3pt, weight: "bold", tracking: 0.2em, fill: c-deep, "PROFILE"))
+      v(4mm)
+      text(font: TT.display-font, size: 13.5pt, weight: "bold", fill: TT.ink, tracking: -0.02em, title)
+    })
+  }
+  author-card-box(body)
+  pagebreak(weak: true)
+  counter(page).update(1)
+}
 
 #let bf-callout(kind: "info", title: none, body) = {
   if kind == "info" { part-band(title, body) }
-  else if kind == "quote" { author-card(body) }
+  else if kind == "quote" { author-card(title, body) }
   else if kind == "tip" { prompt-panel(title, body) }
   else if kind == "warn" { gift-card(title, body) }
   else { callout(kind: kind, title: title, t: TT, body) }

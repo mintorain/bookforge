@@ -974,8 +974,10 @@ def main():
         for p in g14[axis]["problems"]:
             fails.append(f"G14-{axis}: {p}")
     report["warns"] += g14["D"].get("warns", []) + g14["E"].get("warns", [])
+    # 판권면 식별: 기본 판권의 조판 크레딧 또는 출판사 판권 양식(ISBN + 펴낸곳/발행인)
     colophon_pages = {i + 1 for i, t in enumerate(page_texts)
-                      if "bookforge" in t and "조판" in t and i + 1 >= (ch_starts[-1] if ch_starts else 1)}
+                      if (("bookforge" in t and "조판" in t) or ("ISBN" in t and ("펴낸곳" in t or "발행인" in t)))
+                      and i + 1 >= (ch_starts[-1] if ch_starts else 1)}
     fullbleed = {p["page"] for p in pages
                  if p["imgarea"] >= 0.60 or p.get("vecarea", 0) >= 0.60}
     # float 밀림 면제(구조 파생): 다음 면 첫 블록(통짜 표·그림)이 이 면 잔여 공간보다 크면
