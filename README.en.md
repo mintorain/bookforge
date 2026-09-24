@@ -4,11 +4,13 @@
 
 [한국어](README.md)
 
+> **Maintained by [mintorain](https://github.com/mintorain) (Duon Education)** — this repository is a fork of [gongnyang/bookforge](https://github.com/gongnyang/bookforge) (original author gongnyang, MIT). The original features are unchanged; this fork adds the `practical-a5` style pack for A5 practical books and a gate fix (see "What this fork adds").
+
 bookforge produces PDFs with real book anatomy — cover, leader-dot TOC, chapter openers, running heads, colophon. Content is written in plain Markdown; typesetting is owned by six style packs and deterministic scripts; quality is physically enforced by QC gates — a PDF that fails the gates cannot exist in `final/`. Page breaking, filling, and intentional whitespace follow a pagination rulebook ([references/pagination.md](references/pagination.md)) distilled from measurements of commercial books; density gates catch both unjustified emptiness and forced filler.
 
 The gates do not stop at the output. The style pack's color and numeric contracts are validated before rendering (G16), the class of accidents where an entire document silently shrinks is blocked by checking absolute type size against its declaration (G1-SCALE), and diagram placement that splits a page or exceeds the text frame is re-verified on the final pages (G17). Gate sensitivity itself is pinned by a mutation suite (`tests/mutations/`) — it injects defects into a passing book and verifies the gates catch them, and verifies a clean book is not falsely flagged, across 25 verdict axes (including the unmutated control M0).
 
-The demo video and three example PDFs are attached to the [v2.0.0 release](https://github.com/gongnyang/bookforge/releases/tag/v2.0.0).
+The demo video and three example PDFs are attached to the upstream [v2.0.0 release](https://github.com/gongnyang/bookforge/releases/tag/v2.0.0).
 
 ## Nine examples — every one produced by this skill
 
@@ -85,7 +87,7 @@ Each style ships a rulebook (`styles/*/STYLE.md`) distilled from measurements of
 ## Install
 
 ```bash
-git clone https://github.com/gongnyang/bookforge.git
+git clone https://github.com/mintorain/bookforge.git
 cd bookforge
 
 # Symlink into both Claude Code and Codex (both officially support symlinks)
@@ -148,6 +150,16 @@ Only the gate script can create `final/`. Seventeen machine gates with 30 verdic
 
 Thresholds and remedies are canonically defined in [references/pagination.md](references/pagination.md); the diagram authoring contract in [references/diagrams.md](references/diagrams.md). Gate sensitivity itself is guarded by the mutation suite — `python3 tests/mutations/run_mutations.py <passing book>` regression-tests both directions (detection and false positives) with 24 defect-injection axes plus an unmutated control.
 
+## What this fork adds
+
+| Item | Description |
+|---|---|
+| `styles/practical-a5/` | A5 (148×210) practical-book pack: run-in chapter heads that never start a new page (five body lines guaranteed under each head), full-page part dividers, practice-prompt panels, author profile card, back-matter QR page, natural-width table columns, KoPubWorld Dotum typography. Rules in [STYLE.md](styles/practical-a5/STYLE.md) |
+| `scripts/g16_tokens.py` | registers the `flow-part-grouped` TOC layout |
+| `scripts/qc_gate.py` | fixes G14 TOC page checks shifting by one when two chapters start on the same page |
+
+`practical-a5` uses KoPubWorld Dotum, which is not redistributable and is not in the repo. Place `assets/fonts/KoPubWorldDotum-{Light,Medium,Bold}.ttf` yourself before building.
+
 ## Structure
 
 ```
@@ -170,4 +182,4 @@ Generated-image policy: cover and body art use **text-free generated images** on
 
 ## License
 
-Code and docs: MIT. Bundled fonts: each font's OFL 1.1 ([notice](assets/fonts/LICENSES.md)). The nine example PDFs are demo output of the skill.
+Code and docs: MIT — original copyright © 2026 gongnyang ([LICENSE](LICENSE)), fork additions © 2026 mintorain. Bundled fonts: each font's OFL 1.1 ([notice](assets/fonts/LICENSES.md)). The nine example PDFs are demo output of the skill.

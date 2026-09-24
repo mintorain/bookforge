@@ -4,11 +4,13 @@
 
 [English](README.en.md)
 
+> **유지 관리: [mintorain](https://github.com/mintorain) (두온교육)** — 이 저장소는 [gongnyang/bookforge](https://github.com/gongnyang/bookforge)(원 저작자 gongnyang, MIT)의 포크입니다. 원본 기능은 그대로 두고, A5 판형 실용서용 스타일 팩 `practical-a5`와 게이트 수정을 더했습니다(아래 「이 포크에서 추가한 것」).
+
 표지·리더선 목차·장 도비라·러닝 헤드·판권면까지 실제 단행본의 해부 구조를 갖춘 PDF를 만듭니다. 콘텐츠는 마크다운으로만 쓰고, 조판은 스타일 팩 6종과 스크립트가 전담하며, 품질은 QC 게이트가 물리적으로 강제합니다 — 게이트를 통과하지 못한 PDF는 `final/`에 존재할 수 없습니다. 페이지를 어떻게 나누고, 채우고, 비우는지는 상업 단행본 실측에 기반한 배치 규칙서([references/pagination.md](references/pagination.md))가 정하며, 밀도 게이트가 "이유 없는 비움"과 "억지 채움"을 수치로 잡아냅니다.
 
 게이트는 산출물만 보지 않습니다. 스타일 팩의 색·수치 계약 자체를 렌더 전에 검증하고(G16), 문서 전체가 조용히 축소되어 나가는 사고를 절대 급수 대조로 차단하며(G1-SCALE), 도해가 면을 분단하거나 판면을 넘는 배치를 최종 지면에서 재확인합니다(G17). 이 감도들은 뮤테이션 스위트(`tests/mutations/`)가 회귀로 고정합니다 — 결함을 일부러 주입한 책이 게이트에 걸리는지, 정상 책이 오탐당하지 않는지를 판정 축 25개(무변조 대조군 M0 포함)로 검사합니다.
 
-데모 영상과 예시 PDF 3권은 [v2.0.0 릴리스](https://github.com/gongnyang/bookforge/releases/tag/v2.0.0)에 첨부되어 있습니다.
+데모 영상과 예시 PDF 3권은 원본 저장소의 [v2.0.0 릴리스](https://github.com/gongnyang/bookforge/releases/tag/v2.0.0)에 첨부되어 있습니다.
 
 ## 예시 9종 — 전부 이 스킬이 만든 실물입니다
 
@@ -85,7 +87,7 @@
 ## 설치
 
 ```bash
-git clone https://github.com/gongnyang/bookforge.git
+git clone https://github.com/mintorain/bookforge.git
 cd bookforge
 
 # Claude Code + Codex 양쪽에 심링크 (둘 다 심링크 공식 지원)
@@ -148,6 +150,16 @@ python3 scripts/qc_gate.py mybook      # 게이트 통과 시에만 → final/my
 
 기준 수치와 대응법은 [references/pagination.md](references/pagination.md)가, 도해 트랙의 작성 계약은 [references/diagrams.md](references/diagrams.md)가 정본이다. 게이트 감도 자체는 뮤테이션 스위트가 지킨다 — `python3 tests/mutations/run_mutations.py <게이트 통과 책>`이 결함 주입 24축 + 무변조 대조군으로 검출·오탐 양방향을 회귀 검사한다.
 
+## 이 포크에서 추가한 것
+
+| 항목 | 내용 |
+|---|---|
+| `styles/practical-a5/` | A5(148×210) 실용서 팩. 장마다 개면하지 않는 런인 장 머리(머리 아래 본문 5행 보장), 부(部) 전면 간지, 실습 프롬프트 패널, 저자 프로필 카드, 책 끝 QR 부속 면, 표 열 자연 폭 배분, KoPubWorld 돋움 조판. 규칙은 [STYLE.md](styles/practical-a5/STYLE.md) |
+| `scripts/g16_tokens.py` | 목차 레이아웃 `flow-part-grouped` 등록 |
+| `scripts/qc_gate.py` | 두 장이 같은 쪽에서 시작할 때 G14 목차 쪽번호 검사가 한 칸씩 밀리던 문제 수정 |
+
+`practical-a5`는 KoPubWorld 돋움을 씁니다. 이 서체는 재배포 조건 때문에 저장소에 넣지 않았으니, 빌드 전에 `assets/fonts/KoPubWorldDotum-{Light,Medium,Bold}.ttf`로 직접 넣어 주세요.
+
 ## 구조
 
 ```
@@ -170,4 +182,4 @@ examples/           예시 9권 PDF + 쇼케이스 36컷
 
 ## 라이선스
 
-코드·문서: MIT. 동봉 폰트: 각 폰트의 OFL 1.1 ([고지](assets/fonts/LICENSES.md)). 예시 PDF 9종은 스킬 데모 산출물입니다.
+코드·문서: MIT — 원 저작권 © 2026 gongnyang([LICENSE](LICENSE)), 포크 추가분 © 2026 mintorain. 동봉 폰트: 각 폰트의 OFL 1.1 ([고지](assets/fonts/LICENSES.md)). 예시 PDF 9종은 스킬 데모 산출물입니다.
