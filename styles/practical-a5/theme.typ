@@ -27,6 +27,12 @@
 
 #let TT = theme-tokens
 #let grid-pitch = 20.55pt  // 기준선 격자 1행 — 판면 174mm(493.2pt) = 24행
+// 제목 여백 상수(블록 above/below). 문단 간격(실측 31pt)보다 중제목 위가 넓어야 절 구분이 보인다.
+#let h2-above = 2.35 * grid-pitch
+#let h2-below = 0.8 * grid-pitch
+#let h3-above = 1.4 * grid-pitch
+#let h3-below = 0.55 * grid-pitch
+#let ch-head-below = 1.0 * grid-pitch   // 장 제목 → 첫 문단
 
 // ---- 컬러 토큰 -------------------------------------------------------------
 #let c-brand = TT.brand
@@ -248,7 +254,7 @@
   // 위 간격은 블록 밖의 비-weak v — 머리가 다음 쪽으로 밀리면 간격은 앞 쪽 꼬리에 남고
   // 머리는 판면 상단에 앉는다(블록 above/weak v 는 밀린 블록과 함께 이동해 G7-FRAME 드리프트를 만든다).
   v(1.2 * grid-pitch, weak: true)   // 면 중간 장 머리 위 여백(면 맨 위에서는 약한 간격이라 소거)
-  block(width: 100%, sticky: true, breakable: false, above: 0pt, below: 0.2 * grid-pitch, {
+  block(width: 100%, sticky: true, breakable: false, above: 0pt, below: 0pt, {
     // 북마크·목차용 숨은 제목은 흐름 밖(place)에 — 흐름 안에 두면 heading 의 위아래 간격(≈36pt)이
     // 보이지 않게 남아 모든 장 머리 위에 빈 띠를 만든다(v4 실측).
     place(top + left, hide(heading(level: 1, outlined: true, bookmarked: true, title)))
@@ -301,6 +307,9 @@
   // 앞 면 꼬리는 CH_CLOSE_APPROVED 승인 대상.
   block(width: 100%, height: 48mm, breakable: false, above: 0pt, below: 0pt)
   v(-48mm)
+  // 장 제목 뒤 여백은 약한 간격으로 — 뒤에 중제목이 와도 h2-above(48pt)가 더해지지 않고 이 값이 대신한다
+  // (블록 below 로 주면 장 제목→중제목이 68pt 로 벌어졌다)
+  v(ch-head-below, weak: true)
 }
 
 // ---- 파트 (::: info PART 0N / 본문 = 부 제목 원문): 다음 장 머리에 스트립으로 합쳐진다 -----
@@ -353,9 +362,10 @@
     block(
       width: 100%, breakable: h > 78mm, fill: c-panel, radius: 3pt,
       inset: (x: 10pt, top: 7pt, bottom: 8pt), stroke: (left: 2.5pt + c-brand),
-      above: 0pt, below: 0pt, inner)
+      above: 0pt, below: grid-pitch, inner)
   }
-  v(grid-pitch, weak: true)
+  // 패널 아래 여백은 블록 below 로 준다 — 뒤 문단엔 1행, 뒤 중제목엔 h2-above 가 이긴다.
+  // (외부 v() 로 주면 중제목 위 여백이 그 값으로 덮여 23pt 로 좁아지고, 아예 없으면 뒤 문단이 3pt 로 붙었다)
 }
 // ---- 특별 선물 카드 (::: warn 제목 / 본문 + assets/qr.png). 카드 뒤에서 개면 ----------
 #let gift-card(title, body) = {
@@ -442,21 +452,15 @@
   set text(costs: (orphan: 100%, widow: 100%, runt: 200%))
   set par(justify: true, leading: t.body-leading, spacing: t.body-leading + grid-pitch)
 
-  show heading.where(level: 2): it => {
-    v(1.0 * grid-pitch, weak: true)
-    block(sticky: true, text(font: t.sans-font, size: t.heading2-size, weight: "bold",
-      fill: t.brand, tracking: -0.02em, it.body))
-    v(0.85 * grid-pitch, weak: true)
-  }
-  show heading.where(level: 3): it => {
-    v(1 * grid-pitch, weak: true)
-    block(sticky: true, {
+  // 중제목 여백은 제목 블록 자신의 above/below 로 준다 — 약한 v() 는 앞 문단 간격과 겹칠 때
+  // 작은 쪽으로 정리돼 실측 15pt(문단 간격 31pt 의 절반)로 붙어 보였다(2026-09-25 실측).
+  show heading.where(level: 2): it => block(sticky: true, above: h2-above, below: h2-below,
+    text(font: t.sans-font, size: t.heading2-size, weight: "bold", fill: t.brand, tracking: -0.02em, it.body))
+  show heading.where(level: 3): it => block(sticky: true, above: h3-above, below: h3-below, {
       box(baseline: -0.12em, circle(radius: 2.2pt, fill: t.brand))
       h(6pt)
       text(font: t.sans-font, size: t.heading3-size, weight: "bold", fill: c-deep, it.body)
     })
-    v(0.5 * grid-pitch, weak: true)
-  }
   set heading(numbering: none)
 
   show quote.where(block: true): it => block(
