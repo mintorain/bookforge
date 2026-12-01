@@ -44,10 +44,15 @@
 #let c-cover-bg = rgb("#00162c")        // 표지 이미지 가장자리 실측색(레터박스 바탕)
 
 // ---- 장 머리 정보: 제목 문자열은 그대로 두고 라벨·번호만 파생한다 --------------
+#let ko-chapters = meta.at("chapter_numbering", default: "numeric") == "korean"
+// 칩이 번호를 대신 보여 줄 때 제목 앞의 "N장 "·"제N장 "은 표시에서만 뗀다(차례 행에는 칩과 한 줄이라 원문 그대로 읽힘)
+#let strip-ch(title) = title.replace(regex("^제?[0-9]+장\\s+"), "")
 #let ch-info(title) = {
-  let m = title.match(regex("^([0-9]+)장\\s"))
+  let m = title.match(regex("^제?([0-9]+)장\\s"))
   if m != none {
-    return (label: "CHAPTER", num: int(m.captures.at(0)), chip: numpad(int(m.captures.at(0))))
+    let n = int(m.captures.at(0))
+    // book.json "chapter_numbering": "korean" → 번호 칩을 "01" 대신 "1장"으로(차례·장 머리·머리글 통일)
+    return (label: "CHAPTER", num: n, chip: if ko-chapters { str(n) + "장" } else { numpad(n) })
   }
   let a = title.match(regex("^부록\\s*([0-9]+)"))
   if a != none {
@@ -55,6 +60,10 @@
   }
   if title.starts-with("프롤로그") { return (label: "PROLOGUE", num: none, chip: none) }
   if title.starts-with("에필로그") { return (label: "EPILOGUE", num: none, chip: none) }
+  if title.starts-with("결론") { return (label: "CONCLUSION", num: none, chip: none) }
+  if title.starts-with("들어가며") { return (label: "PROLOGUE", num: none, chip: none) }
+  if title.starts-with("나가며") { return (label: "EPILOGUE", num: none, chip: none) }
+  if title == "부록" { return (label: "APPENDIX", num: none, chip: none) }
   (label: none, num: none, chip: none)
 }
 
@@ -90,7 +99,10 @@
     v(20%)
     rect(width: 14mm, height: 1.2pt, fill: c-brand)
     v(5mm)
-    text(size: 24pt, weight: "bold", fill: t.ink, tracking: -0.02em, keep-words(meta.title))
+    // 표지와 같은 줄 나눔(book.json cover.title_lines, "|" 는 표지 강조 표시라 뗀다)이 있으면 그대로
+    let tl = meta.at("cover", default: (:)).at("title_lines", default: none)
+    text(size: 24pt, weight: "bold", fill: t.ink, tracking: -0.02em,
+      if tl != none { tl.map(x => keep-words(x.replace("|", ""))).join(linebreak()) } else { keep-words(meta.title) })
     if "subtitle" in meta and meta.subtitle != none {
       v(1.1em)
       text(size: 11pt, weight: "medium", fill: c-deep, keep-words(meta.subtitle))
@@ -193,7 +205,7 @@
     let pno = counter(page).at(it.location()).first()
     block(width: 100%, breakable: false, above: 0pt, below: 0pt,
       link(it.location(), grid(
-        columns: (9mm, 1fr, 10mm), column-gutter: 2.2mm,
+        columns: (if ko-chapters { 11mm } else { 9mm }, 1fr, 10mm), column-gutter: 2.2mm,
         align: (left + top, left + top, right + top),
         if val.chip != none {
           box(inset: (y: 0.2mm), text(font: t.sans-font, size: 9pt, weight: "bold", fill: c-brand,
@@ -201,7 +213,8 @@
         } else {
           box(inset: (top: 1.3mm), rect(width: 3mm, height: 0.8pt, fill: c-rule))
         },
-        text(font: t.sans-font, size: 10pt, weight: "medium", fill: t.ink, val.title),
+        text(font: t.sans-font, size: 10pt, weight: "medium", fill: t.ink,
+          if ko-chapters and val.chip != none { strip-ch(val.title) } else { val.title }),
         text(font: t.sans-font, size: 10pt, weight: "bold", fill: c-deep,
           number-width: "tabular", str(pno)))))
   }
@@ -217,7 +230,46 @@
   }
 })
 
+// ---- 2단 차례(book.json "toc_depth": 2): 장 행 + 그 아래 절(==) 행, 여러 면으로 흐른다 ----------
+// 장 수가 적고 절이 많은 책(예: 11장·116절)은 장만 두 면에 1fr 로 펼치면 면이 비어 보인다.
+#let toc-sec-row(it, t) = {
+  let pno = counter(page).at(it.location()).first()
+  block(width: 100%, breakable: false, above: 0pt, below: 0pt,
+    link(it.location(), grid(
+      columns: (if ko-chapters { 11mm } else { 9mm }, 1fr, 10mm), column-gutter: 2.2mm,
+      align: (left + top, left + top, right + top),
+      [],
+      text(font: t.sans-font, size: 8.6pt, weight: "medium", fill: t.ink.transparentize(18%), it.body),
+      text(font: t.sans-font, size: 8.6pt, fill: t.muted, number-width: "tabular", str(pno)))))
+}
+
+#let a5-toc-deep(meta, t, title: "차례") = page(header: none, footer: none, {
+  set par(justify: false, first-line-indent: 0em, leading: 0.5em, spacing: 0pt)
+  block(height: 33mm, width: 100%, below: 0pt, {
+    place(top + left, text(font: t.sans-font, size: 8pt, weight: "bold", tracking: 0.26em,
+      fill: c-deep, "CONTENTS"))
+    place(top + left, dy: 6.5mm, text(font: t.display-font, size: 23pt, weight: "bold",
+      tracking: -0.03em, fill: t.ink, top-edge: "cap-height", title))
+    place(top + left, dy: 24mm, rect(width: 100%, height: 1.6pt, fill: c-brand))
+  })
+  context {
+    show link: it => text(fill: t.ink, it)
+    let items = query(selector(<bf-ch>).or(heading.where(level: 2)))
+    let first = true
+    for it in items {
+      if it.func() == metadata {
+        // 장 행과 그 첫 절 행은 떨어지지 않게(sticky)
+        block(sticky: true, above: if first { 0pt } else { 5.2mm }, below: 2.2mm, toc-row(it, t))
+        first = false
+      } else {
+        block(above: 0pt, below: 1.9mm, toc-sec-row(it, t))
+      }
+    }
+  }
+})
+
 #let a5-toc(meta, t, title: "차례") = {
+  if meta.at("toc_depth", default: 1) == 2 { return a5-toc-deep(meta, t, title: title) }
   let body-h = t.trim.h - t.margin.top - t.margin.bottom
   let head-h = 33mm
   page(header: none, footer: none, context {
@@ -251,6 +303,9 @@
   let info = ch-info(title)
   chapter-state.update(s => (num: s.num + 1, title: title))
   counter("bf-tbl-n").update(0)
+  // 앞 장의 부동 그림(placement: auto)이 다음 장 머리 뒤로 흘러가지 않게 여기서 모두 내려놓는다
+  // (2026-09-26 실측: 장 끝 그림 4점이 다음 장 안에 앉음)
+  place.flush()
   // 위 간격은 블록 밖의 비-weak v — 머리가 다음 쪽으로 밀리면 간격은 앞 쪽 꼬리에 남고
   // 머리는 판면 상단에 앉는다(블록 above/weak v 는 밀린 블록과 함께 이동해 G7-FRAME 드리프트를 만든다).
   v(1.2 * grid-pitch, weak: true)   // 면 중간 장 머리 위 여백(면 맨 위에서는 약한 간격이라 소거)
@@ -262,7 +317,7 @@
     set par(justify: false, first-line-indent: 0em, leading: 0.45em, spacing: 0pt)
     set text(font: t.display-font)
     let label-txt = if info.label != none {
-      info.label + (if info.num != none { " " + numpad(info.num) } else { "" })
+      info.label + (if info.num != none and not ko-chapters { " " + numpad(info.num) } else { "" })
     } else { none }
     context {
       let p = part-state.get()
@@ -292,7 +347,9 @@
       grid(columns: (auto, 1fr), column-gutter: 3mm, align: (left + top, left + top),
         text(size: 21pt, weight: "bold", fill: c-brand, tracking: -0.03em,
           number-width: "tabular", top-edge: "cap-height", info.chip),
-        block(inset: (top: 0.5mm), text(size: 12.5pt, weight: "bold", fill: t.ink, tracking: -0.02em, keep-words(title))))
+        // "제N장 " 접두는 번호 칩과 겹치므로 머리에서만 뗀다(목차·북마크는 원문 제목)
+        block(inset: (top: 0.5mm), text(size: 12.5pt, weight: "bold", fill: t.ink, tracking: -0.02em,
+          keep-words(title.replace(regex("^제?[0-9]+장\\s+"), "")))))
     } else {
       text(size: 12.5pt, weight: "bold", fill: t.ink, tracking: -0.02em, keep-words(title))
     }
@@ -371,7 +428,7 @@
 #let gift-card(title, body) = {
   // 책 끝 부속 면: 장(heading·북마크)이 아니므로 차례 행과 러닝푸터는 <bf-ch> 메타데이터로만 싣는다.
   let t = TT
-  let head-title = "전자책 구매자 특별 선물"
+  let head-title = meta.at("gift_head", default: "전자책 구매자 특별 선물")   // 종이책 병행 도서는 book.json gift_head 로 바꾼다
   pagebreak(weak: true)
   [#metadata((kind: "chapter", title: head-title, label: none, num: none, chip: none)) <bf-ch>]
   block(width: 100%, breakable: false, fill: c-pale, radius: 3mm, inset: (x: 9mm, top: 8mm, bottom: 12mm), {
@@ -400,22 +457,56 @@
 #let bf-lead(body) = { body; pagebreak(weak: true) }
 
 // ---- 표 열 배분: 열별 최대 자연 폭(한 줄 기준)을 12~64mm 로 잘라 fr 가중치로 --------------
+// 열 수가 많은 표(6열 이상)는 글자·안쪽 여백을 줄인다. 열 폭 하한 = 그 열에서 가장 긴 낱말(띄어쓰기
+// 단위) 폭 — 한글 낱말이 음절 중간에서 끊겨 "브랜/드"처럼 되는 것을 막는다(2026-09-26 GEO 책).
+#let tbl-wide = 6
+#let tbl-size(ncol) = if ncol >= tbl-wide { 7.6pt } else { 8.4pt }
+#let tbl-inset(ncol) = if ncol >= tbl-wide { (x: 3.6pt, y: 4.4pt) } else { (x: 6pt, y: 5pt) }
+#let plain-text(c) = {
+  if type(c) == str { c }
+  else if c.has("text") { c.text }
+  else if c.has("children") { let r = c.children.map(plain-text).join(); if r == none { "" } else { r } }
+  else if c.has("body") { plain-text(c.body) }
+  else { " " }
+}
 #let bf-tbl-rebalance(it) = context {
   let ncol = it.columns.len()
-  let kids = it.children
+  let size = tbl-size(ncol)
+  let pad = 2 * tbl-inset(ncol).x + 1mm
+  // 빈 칸(양식 표)은 기입할 높이를 남긴다
+  let fill-empty(c) = if c == [] or c == [ ] { box(height: 4.6mm) } else { c }
+  let kids = it.children.map(k => if k.func() == table.header {
+    table.header(..k.children.map(fill-empty)) } else { fill-empty(k) })
   let flat = ()
   for k in kids {
     if k.func() == table.header { flat += k.children } else { flat.push(k) }
   }
   let w = (0pt,) * ncol
+  let wmin = (0pt,) * ncol
   for (i, c) in flat.enumerate() {
     let body = if c.func() == table.cell { c.body } else { c }
-    let m = measure(text(font: TT.sans-font, size: 8.4pt, body)).width
     let col = calc.rem(i, ncol)
+    let m = measure(text(font: TT.sans-font, size: size, body)).width
     w.at(col) = calc.max(w.at(col), m)
+    let bold = calc.quo(i, ncol) == 0
+    for word in plain-text(body).split(" ") {
+      let mw = measure(text(font: TT.sans-font, size: size, weight: if bold { "bold" } else { "medium" }, word)).width
+      wmin.at(col) = calc.max(wmin.at(col), mw)
+    }
   }
-  let ws = w.map(x => calc.max(12mm, calc.min(x + 5mm, 64mm)))
-  table(columns: ws.map(x => (x / 1mm) * 1fr), ..kids)
+  // 배분: 각 열에 하한(가장 긴 어절)을 먼저 주고, 남는 폭은 "한 줄로 펼친 폭 − 하한"에 비례해 나눈다.
+  // 모두 한 줄에 들어가면 자연 폭 비례. (예전: 자연 폭을 64mm 로 잘라 비례 → 긴 열끼리 폭이 같아져 꼬리 줄이 생김)
+  let floor = if ncol >= tbl-wide { 8mm } else { 12mm }
+  let tw = TT.trim.w - TT.margin.left - TT.margin.right
+  let base = range(ncol).map(j => calc.max(floor, wmin.at(j) + pad))
+  let nat = range(ncol).map(j => calc.max(base.at(j), w.at(j) + pad + 2mm))
+  let ws = if nat.sum() <= tw { nat } else {
+    let extra = tw - base.sum()
+    let want = range(ncol).map(j => nat.at(j) - base.at(j)).sum()
+    range(ncol).map(j => base.at(j) + if want > 0pt and extra > 0pt {
+      extra * ((nat.at(j) - base.at(j)) / want) } else { 0pt })
+  }
+  table(columns: ws.map(x => (x / 1mm) * 1fr), inset: tbl-inset(ncol), ..kids)
 }
 
 // ---- 마스터 래퍼: base.book()에서 표지·속표지·목차·러닝푸터 교체 -----------------------
@@ -428,21 +519,30 @@
     width: t.trim.w, height: t.trim.h,
     margin: (top: t.margin.top, bottom: t.margin.bottom, left: t.margin.left, right: t.margin.right),
     fill: t.paper,
-    // 러닝푸터: 좌 = 장 라벨(CHAPTER NN · 제목) muted / 우 = 쪽번호 Bold brand.
+    // 러닝푸터: 장 라벨(CHAPTER NN · 제목) muted + 쪽번호 Bold brand.
+    // 홀수쪽(오른쪽 면)은 오른쪽 정렬 — 제목 · 쪽번호가 오른쪽 끝, 짝수쪽(왼쪽 면)은 왼쪽 정렬 — 쪽번호 · 제목이
+    // 왼쪽 끝. 펼치면 쪽번호 둘이 바깥쪽(재단 쪽)에 온다(2026-10-19 이신우 지시, 이전 안쪽 배치를 뒤집음).
+    // pn 은 본문 1쪽에서 1로 되감긴 인쇄 쪽번호라(counter(page).update(1)) 독자가 보는 숫자와 홀짝이 같다.
     footer: context {
       let pn = counter(page).get().first()
       let prev = query(selector(<bf-ch>).before(here()))
       set text(font: t.sans-font, size: 7.5pt, fill: t.muted, tracking: 0.04em)
       if prev.len() > 0 {
         let v = prev.last().value
-        if v.label != none {
-          text(weight: "bold", fill: t.brand, v.label)
-          if v.num != none { h(1.2mm); text(weight: "bold", fill: t.brand, numpad(v.num)) }
-          h(2mm)
+        let chap = if ko-chapters and v.chip != none {
+          text(weight: "bold", fill: t.brand, v.chip); h(2mm); strip-ch(v.title)
+        } else {
+          if v.label != none {
+            text(weight: "bold", fill: t.brand, v.label)
+            if v.num != none { h(1.2mm); text(weight: "bold", fill: t.brand, numpad(v.num)) }
+            h(2mm)
+          }
+          v.title
         }
-        v.title
-        h(1fr)
-        text(size: 8pt, weight: "bold", fill: t.brand, number-width: "tabular", str(pn))
+        let page-no = text(size: 8pt, weight: "bold", fill: t.brand,
+                           number-width: "tabular", str(pn))
+        if calc.odd(pn) { h(1fr); chap; h(2.6mm); page-no }
+        else            { page-no; h(2.6mm); chap; h(1fr) }   // 홀수쪽 오른쪽 정렬·짝수쪽 왼쪽 정렬(2026-10-19 이신우 지시)
       }
       // 첫 장 이전(저자 소개 등 앞부속)은 쪽번호를 싣지 않는다
     },
@@ -450,7 +550,10 @@
   )
   set text(font: t.body-font, size: t.body-size, weight: "medium", fill: t.ink, lang: "ko", region: "KR")
   set text(costs: (orphan: 100%, widow: 100%, runt: 200%))
-  set par(justify: true, leading: t.body-leading, spacing: t.body-leading + grid-pitch)
+  // 문단 간격 = 행간 + 격자 N행(book.json "para_spacing_rows", 기본 1행). 1~2줄짜리 짧은 문단이 많은
+  // 원고는 1행이면 면이 성기다(G8-STRETCH) → 0.5행 안팎으로 줄인다.
+  set par(justify: true, leading: t.body-leading,
+          spacing: t.body-leading + meta.at("para_spacing_rows", default: 1.0) * grid-pitch)
 
   // 중제목 여백은 제목 블록 자신의 above/below 로 준다 — 약한 v() 는 앞 문단 간격과 겹칠 때
   // 작은 쪽으로 정리돼 실측 15pt(문단 간격 31pt 의 절반)로 붙어 보였다(2026-09-25 실측).
@@ -473,27 +576,44 @@
   show enum: set text(font: t.sans-font, size: 9.2pt)
   show raw.where(block: true): it => block(
     width: 100%, fill: luma(247), radius: 4pt, inset: 9pt, breakable: true,
-    text(font: code-font, size: 8pt, it))
+    { set par(leading: 0.75em, justify: false); text(font: code-font, size: 8pt, it) })
   show raw.where(block: false): it => box(fill: luma(243), radius: 2pt, inset: (x: 3pt, y: 1pt), text(font: code-font, size: 0.92em, it))
+  // book.json "table_style": "banded" — 남색 머리 행(흰 글자) + 줄무늬 행 + 아래 마감 괘선.
+  // 기본(plain)은 옅은 머리 행 + 가는 괘선(종전 모양).
+  let banded = meta.at("table_style", default: "plain") == "banded"
   set table(
-    stroke: (x, y) => if y == 0 { (bottom: 0.5pt + c-brand) } else { (bottom: 0.3pt + c-rule) },
+    stroke: if banded {
+      (x, y) => (top: if y == 0 { 0.9pt + c-brand } else { 0pt },
+                 bottom: if y == 0 { 0pt } else { 0.3pt + c-rule })
+    } else {
+      (x, y) => if y == 0 { (bottom: 0.5pt + c-brand) } else { (bottom: 0.3pt + c-rule) }
+    },
     inset: (x: 6pt, y: 5pt),
   )
   show table: it => {
-    set text(size: 8.4pt, font: t.sans-font)
+    set text(size: tbl-size(it.columns.len()), font: t.sans-font, costs: (runt: 400%))
+    set par(justify: false, leading: 0.62em, linebreaks: "optimized")
+    // 표 칸은 어절 단위로만 줄을 바꾼다("가져/간다"처럼 음절 중간에서 끊지 않음). 열 폭 하한이
+    // 가장 긴 어절 폭이라 칸 밖으로 넘치지 않는다.
+    show regex("\S+"): w => box(w)
     it
   }
   // md2typ 는 모든 열을 1fr 로 내보낸다 — 열 내용의 자연 폭을 재서 비례 배분(짧은 열 좁게, 긴 열 넓게).
-  // where 선택자는 (1fr,)*n 표만 잡으므로 재구성된 표(다른 columns)에는 다시 걸리지 않는다.
-  show table.where(columns: (1fr, 1fr)): bf-tbl-rebalance
-  show table.where(columns: (1fr, 1fr, 1fr)): bf-tbl-rebalance
-  show table.where(columns: (1fr, 1fr, 1fr, 1fr)): bf-tbl-rebalance
-  show table.where(columns: (1fr, 1fr, 1fr, 1fr, 1fr)): bf-tbl-rebalance
-  show table.cell.where(y: 0): it => text(weight: "bold", fill: c-deep, it)
-  set table(fill: (x, y) => if y == 0 { c-pale } else { none })
+  // 재구성된 표는 columns 가 1fr 이 아니므로 다시 걸리지 않는다(열 수 제한 없음 — 6·7열 표도 배분).
+  show table: it => if it.columns.len() > 1 and it.columns.all(c => c == 1fr) { bf-tbl-rebalance(it) } else { it }
+  show table.cell.where(y: 0): it => if banded {
+    text(weight: "bold", fill: white, it) } else { text(weight: "bold", fill: c-deep, it) }
+  set table(fill: if banded {
+    (x, y) => if y == 0 { c-brand } else if calc.even(y) { c-panel } else { none }
+  } else { (x, y) => if y == 0 { c-pale } else { none } })
   show figure.where(kind: table): set figure.caption(position: top)
   show figure.caption: it => block(width: 100%, align(left, it))
-  show link: it => text(fill: t.brand, it)
+  // 긴 URL(공백 없는 라틴)은 줄을 넘지 못하고 판면 밖으로 삐져나간다 → "/" 뒤에 줄바꿈 기회
+  show link: it => {
+    if it.body.has("text") and it.body.text.contains("/") and not it.body.text.contains(sym.zws) {
+      link(it.dest, it.body.text.replace("/", "/" + sym.zws).replace(".", "." + sym.zws))
+    } else { text(fill: t.brand, it) }
+  }
 
   if cover != none { cover }
   a5-title-page(meta, t)
@@ -505,19 +625,42 @@
 
 // ---- baked helpers for converter output ------------------------------------
 // ---- 저자 프로필 카드 (::: quote — 저자 소개 전용): 단독 면이므로 급수·행간을 키워 면을 채운다 ----
+// 카드 안 구획: 이름(첫 문단) 뒤와 연락처(이메일·블로그·홈페이지로 시작하는 첫 문단) 앞에 여백을 더 준다
+// — 문단 간격이 모두 같으면 이름·약력·연락처가 한 덩어리로 보인다(2026-09-26 이신우 요청).
+#let card-gap = 1.3em
+#let contact-re = regex("^(이메일|메일|E-?mail|e-?mail|블로그|홈페이지|웹사이트|연락처)")
+#let author-sections(body) = {
+  if not body.has("children") { return body }
+  let groups = ((),)
+  for c in body.children {
+    if c.func() == parbreak { groups.push(()) } else { groups.at(-1).push(c) }
+  }
+  groups = groups.filter(g => plain-text(g.join()).trim() != "")
+  let contact = groups.position(g => plain-text(g.join()).trim().match(contact-re) != none)
+  for (i, g) in groups.enumerate() {
+    if i > 0 { parbreak() }
+    if i == 1 or (contact != none and i == contact and i > 1) { v(card-gap) }
+    g.join()
+  }
+}
+
 #let author-card-box(body) = block(
   width: 100%, breakable: false, fill: c-pale, radius: 3mm,
   inset: (x: 9mm, y: 9mm), above: grid-pitch, below: 1.5 * grid-pitch, {
-    set par(spacing: 1.6em, leading: 1.0em, first-line-indent: 0em, justify: false)
-    set text(font: TT.sans-font, size: 10.5pt, fill: TT.ink)
+    // 약력이 긴 저자는 book.json "author_card_size"(pt)로 급수를 낮춰 한 면에 앉힌다
+    let cs = meta.at("author_card_size", default: 10.5) * 1pt
+    let big = cs >= 10pt
+    set par(spacing: if big { 1.6em } else { 1.25em }, leading: if big { 1.0em } else { 0.85em },
+            first-line-indent: 0em, justify: false)
+    set text(font: TT.sans-font, size: cs, fill: TT.ink)
     rect(width: 12mm, height: 1.4pt, fill: c-brand)
     v(4mm)
     // assets/author.png(또는 .jpg)가 있으면 오른쪽 위에 저자 사진
     let photo = meta.at("author_photo", default: none)
     if photo != none {
       grid(columns: (1fr, 27mm), column-gutter: 5mm, align: (left + top, right + top),
-        body, image("../../assets/" + photo, width: 27mm))
-    } else { body }
+        author-sections(body), image("../../assets/" + photo, width: 27mm))
+    } else { author-sections(body) }
   })
 
 // 저자 소개는 장이 아닌 앞부속 면: 표제를 카드가 직접 그리고, 카드 뒤에서 개면한 뒤 본문 쪽번호를 1로 시작한다.
@@ -547,4 +690,12 @@
 #let bf-stat(value, label) = stat(value, label, t: TT)
 #let bf-fig(path, caption: none, source: none, width: 100%) = bookfig(path, caption: caption, source: source, width: width, t: TT)
 // 표 위아래 = 격자 1행(문단·패널과 같은 리듬)
-#let bf-tbl(caption: none, source: none, body) = block(width: 100%, above: grid-pitch, below: grid-pitch, breakable: true, bf-tbl-base(caption: caption, source: source, t: TT, body))
+// 짧은 표(판면 높이의 55% 이하)는 쪼개지 않는다 — 면 끝에 머리 행 + 한두 행만 남고 나머지가
+// 다음 면으로 넘어가는 모양을 막는다(2026-09-26 GEO 책). 긴 표는 쪼개되 머리 행이 반복된다.
+#let bf-tbl(caption: none, source: none, body) = context {
+  let tw = TT.trim.w - TT.margin.left - TT.margin.right
+  let h = measure(body, width: tw).height
+  let keep = h <= 0.55 * (TT.trim.h - TT.margin.top - TT.margin.bottom)
+  block(width: 100%, above: grid-pitch, below: grid-pitch, breakable: not keep,
+    bf-tbl-base(caption: caption, source: source, t: TT, body))
+}

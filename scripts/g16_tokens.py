@@ -922,7 +922,7 @@ TOC_LAYOUTS = {
         "_why": "번호 칼럼 14mm + 제목 + 우단 쪽번호, 리더 점선 없음(theme.typ:297 선언)",
     },
     "flow-part-grouped": {
-        "styles": ("practical-a5",),
+        "styles": ("practical-a5", "practical-154", "practical-a5-coauthor", "practical-154-essay", "practical-154-mkt", "practical-a5-anthology", "practical-46", "practical-46-anthology", "practical-a5-duon"),
         "max_levels": 1,
         "leader": False,
         "size_cap_pt": 24.0,

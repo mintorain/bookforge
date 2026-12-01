@@ -169,7 +169,11 @@ def render_tokens(tokens, ctx) -> str:
                         args.append(f"width: {w:g}mm")
                     out.append(f'#bf-fig({", ".join(args)})\n')
             else:
-                out.append(inline(children) + "\n")
+                body = inline(children)
+                # md 에서 이스케이프된 "\- 항목"·"\+ " 문단이 Typst 에서 다시 목록 표지로 먹히지 않게(원고 글자 '-' 보존)
+                if re.match(r"^[-+=] ", body):
+                    body = "\\" + body
+                out.append(body + "\n")
             i += 3
             continue
         if ty == "fence":
@@ -234,7 +238,10 @@ def render_list(tokens, ctx) -> str:
                 j += 1
             inner = render_tokens(tokens[i + 1:j - 1], ctx).strip()
             inner = inner.replace("\n", "\n  ")
-            items.append(f"{marker} {inner}")
+            # 번호 목록은 원고 번호를 그대로("3. ") — 중간에 문단이 끼어 목록이 끊기면 "+"는 1부터 다시 센다
+            # (2026-10-11 공저 1장: 6~7개 항목이 전부 "1."로 찍힘)
+            m = f"{tokens[i].info}." if ordered and (tokens[i].info or "").isdigit() else marker
+            items.append(f"{m} {inner}")
             i = j
         else:
             i += 1
@@ -268,7 +275,7 @@ def render_table(tokens, ctx, cap=None) -> str:
     return f"#bf-tbl({tbl})\n"
 
 # statrow는 stat보다 먼저 — 대안 순서가 뒤면 "::: statrow"가 stat(title="row")로 오탐된다
-CALLOUT_RE = re.compile(r"^:::\s*(info|tip|warn|quote|statrow|stat|pull|lead|cols)\s*(.*)$")
+CALLOUT_RE = re.compile(r"^:::\s*(info|tip|warn|quote|statrow|stat|pull|lead|cols|gap|right|left|figin|tight)\s*(.*)$")
 
 def split_callouts(md: str):
     """Yield ('md', text) and ('callout', kind, title, body) segments."""
@@ -329,7 +336,10 @@ def convert_chapter(md_path: Path, out_path: Path, title: str, summary: str | No
                 if kind == "pull":  # 풀퀘트는 HTML 전용 — Typst 트랙에선 인용으로 강등
                     kind = "quote"
                 inner = render_tokens(MD.parse(body), ctx).strip()
-                targ = f"title: [{esc(title_c)}], " if title_c else ""
+                # 상자 제목이 "1. …"/"- …"/"+ …" 로 시작하면 Typst 가 목록으로 읽어 제목이 빈 머리 + 목록이 된다 → 표지 이스케이프
+                t_esc = re.sub(r"^(\d+)\.(\s)", r"\1\\.\2", esc(title_c)) if title_c else ""
+                t_esc = re.sub(r"^([-+])(\s)", r"\\\1\2", t_esc)
+                targ = f"title: [{t_esc}], " if title_c else ""
                 parts.append(f'#bf-callout(kind: "{kind}", {targ})[{inner}]\n'.replace(", )", ")"))
     if not ctx["chapter_emitted"]:
         s = f", summary: [{esc(summary)}]" if summary else ""

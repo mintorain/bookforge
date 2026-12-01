@@ -192,11 +192,12 @@ def _caption_zone(s, zones, pad_x=2, pad_top=2, pad_bot=20):
     return None
 
 
-def g14a_toc_numbers(doc, titles, ch_starts, toc_pages=None):
+def g14a_toc_numbers(doc, titles, ch_starts, toc_pages=None, offset=None):
     problems, pairs = [], []
     if not ch_starts:
         return ["장 시작 페이지 불명(북마크 부재?)"], pairs
-    offset = ch_starts[0] - 1
+    if offset is None:   # 기본: 본문 첫 장 = 1쪽(되감김). book.json page_numbering 이면 호출부가 넘긴다
+        offset = ch_starts[0] - 1
     if toc_pages is None:
         toc_pages = find_toc_pages(doc, titles, first_ch=ch_starts[0])
     if not toc_pages:
@@ -357,7 +358,7 @@ def _heading_pages(doc, key, lo, hi, cache):
     return hit
 
 
-def g14d_section_numbers(doc, toc_pages, titles, ch_starts):
+def g14d_section_numbers(doc, toc_pages, titles, ch_starts, offset=None):
     """G14-D 인쇄 목차의 **절 행 쪽번호 ↔ 실제 절 시작면**.
 
     왜 신설했나: 기존 축은 전부 빌더의 말을 믿었다 — G4 레벨 2는 `tocplan.json`의 기대값과
@@ -372,7 +373,8 @@ def g14d_section_numbers(doc, toc_pages, titles, ch_starts):
     problems, warns, pairs = [], [], []
     if not toc_pages or not ch_starts:
         return problems, warns, pairs
-    offset = ch_starts[0] - 1
+    if offset is None:
+        offset = ch_starts[0] - 1
     rows = _printed_toc_rows(doc, toc_pages)
     keys = [_norm(t)[:10] for t in titles]
     ci = -1
@@ -650,7 +652,8 @@ def run(doc, outline, ch_starts, book, tokens, toc_levels=None, tocplan=None):
     # 목차 면은 한 번만 회수해 전 축이 같은 집합을 본다(축마다 재탐색하면 축별로 다른
     # 면을 보는 사고가 조용히 생긴다).
     toc_pages = find_toc_pages(doc, titles, first_ch=ch_starts[0]) if ch_starts else []
-    a_problems, pairs = g14a_toc_numbers(doc, titles, ch_starts, toc_pages=toc_pages)
+    pn_offset = {"physical": 0, "pod": 1}.get(book.get("page_numbering"))   # 되감지 않는 쪽번호
+    a_problems, pairs = g14a_toc_numbers(doc, titles, ch_starts, toc_pages=toc_pages, offset=pn_offset)
     brand = book.get("brand") or tokens.get("brand_default")
     b_problems = g14b_key_color(doc, titles, ch_starts, brand, toc_pages=toc_pages)
     c_problems, c_info = g14c_contrast(doc)
@@ -659,7 +662,7 @@ def run(doc, outline, ch_starts, book, tokens, toc_levels=None, tocplan=None):
     if toc_levels is None:
         toc_levels = tokens.get("toc_levels", 2)
     if toc_levels >= 2:
-        d_problems, d_warns, d_pairs = g14d_section_numbers(doc, toc_pages, titles, ch_starts)
+        d_problems, d_warns, d_pairs = g14d_section_numbers(doc, toc_pages, titles, ch_starts, offset=pn_offset)
         warns += d_warns
     # "목차 면 미발견은 A가 잡는다"는 가정을 검사로 고정한다 — 가정이 깨지면 B·D가
     # 조용히 통과하는 상태가 되므로, 그 조합 자체를 A의 실패로 만든다.
