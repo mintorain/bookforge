@@ -10,9 +10,13 @@
 
 #let meta = json("meta.json")
 
+// book.json "page": {w,h,top,bottom,left,right}(mm) 이 있으면 면 크기·여백을 그 값으로(종이책 겸용 154×216 = A5 + 사방 3mm).
+// 2026-12-07 복구: GPT6-Astra 2권(2026-11-13 조판)이 쓰던 설정. 판면 크기(118×174mm)는 같고 면만 커진다.
+#let pg = meta.at("page", default: (:))
 #let theme-tokens = default-tokens + (
-  trim: (w: 148mm, h: 210mm),
-  margin: (top: 19mm, bottom: 17mm, left: 16mm, right: 14mm),
+  trim: (w: pg.at("w", default: 148) * 1mm, h: pg.at("h", default: 210) * 1mm),
+  margin: (top: pg.at("top", default: 19) * 1mm, bottom: pg.at("bottom", default: 17) * 1mm,
+           left: pg.at("left", default: 16) * 1mm, right: pg.at("right", default: 14) * 1mm),
   brand: rgb(meta.at("brand", default: "#16365f")),
   brand-light: rgb(meta.at("brand_light", default: "#e7edf6")),
   ink: rgb("#20242a"),
@@ -257,6 +261,8 @@
   else if c.has("text") { c.text }
   else if c.has("children") { let r = c.children.map(plain-text).join(); if r == none { "" } else { r } }
   else if c.has("body") { plain-text(c.body) }
+  // 제목 속 따옴표('조사 위임')는 smartquote 요소라 글자로 풀어야 차례에 찍힌다(2026-12-07, 빈칸으로 빠지던 것)
+  else if c.func() == smartquote { if c.at("double", default: true) { "\"" } else { "'" } }
   else { " " }
 }
 
@@ -284,7 +290,8 @@
 #let toc2-sec-row(it, t) = {
   let pno = counter(page).at(it.location()).first()
   let txt = plain-text(it.body)
-  let m = txt.match(regex("^([0-9]+-[0-9]+|A[0-9]+\.)\s+(.+)$"))
+  // book.json "toc_num_styles": true 일 때만 「01」「3.1」「1.」 형식도 절 번호로 본다(2026-12-14, 장마다 번호 형식이 다른 공저용). 없으면 종전 그대로
+  let m = txt.match(regex(if meta.at("toc_num_styles", default: false) { "^([0-9]+-[0-9]+|[0-9]+\.[0-9]+|[0-9]{2}|[0-9]+\.|A[0-9]+\.)\s+(.+)$" } else { "^([0-9]+-[0-9]+|A[0-9]+\.)\s+(.+)$" }))
   let num = if m != none { m.captures.at(0) } else { none }
   let body = if m != none { m.captures.at(1) } else { txt }
   link(it.location(), block(width: 100%, breakable: false, above: 0pt, below: 0pt, inset: (left: 4.4mm, right: 2.2mm),
@@ -329,8 +336,63 @@
     for s in g.secs { v(1fr); toc2-sec-row(s, t) }
   }
 })
+// 2026-12-14 절이 많은 공저(7장·85절)용: book.json "toc_pages": 3 이상이면 그 면 수로 나눈다(없으면 종전 2면 그대로).
+// 면마다 높이에 비례한 분량이 되도록 장 경계에서 자른다.
+#let toc2-splits(groups, hs) = {
+  let w = groups.map(g => 2.2 + g.secs.len())
+  let total-w = w.sum()
+  let total-h = hs.sum()
+  let cuts = ()
+  let acc-h = 0
+  let prev = 0
+  for i in range(hs.len() - 1) {
+    acc-h += hs.at(i)
+    let target = total-w * acc-h / total-h
+    let best = prev + 1
+    let bd = none
+    for k in range(prev + 1, groups.len() - (hs.len() - 2 - i)) {
+      let d = calc.abs(w.slice(0, k).sum() - target)
+      if bd == none or d < bd { bd = d; best = k }
+    }
+    cuts.push(best)
+    prev = best
+  }
+  cuts
+}
+#let a5-toc-deep-n(meta, t, title, np) = {
+  let body-h = t.trim.h - t.margin.top - t.margin.bottom
+  for i in range(np) {
+    page(header: none, footer: none, context {
+      let groups = toc2-groups()
+      let hs = range(np).map(j => (body-h - if j == 0 { toc2-head1 } else { toc2-head2 }) / 1mm)
+      let cuts = (0,) + toc2-splits(groups, hs) + (groups.len(),)
+      set par(justify: false, first-line-indent: 0em, leading: 0.5em, spacing: 0pt)
+      if i == 0 {
+        block(height: toc2-head1, width: 100%, below: 0pt, {
+          place(top + left, text(font: t.sans-font, size: 8pt, weight: "bold", tracking: 0.26em,
+            fill: c-deep, "CONTENTS"))
+          place(top + left, dy: 6.5mm, text(font: t.display-font, size: 23pt, weight: "bold",
+            tracking: -0.03em, fill: t.ink, top-edge: "cap-height", title))
+          place(top + right, dy: 12.2mm, text(font: t.sans-font, size: 7.2pt, weight: "medium",
+            fill: t.muted, meta.at("title", default: "")))
+          place(top + left, dy: 24mm, rect(width: 100%, height: 1.6pt, fill: c-brand))
+          place(top + left, dy: 24mm, rect(width: 26mm, height: 1.6pt, fill: c-high))
+        })
+      } else {
+        block(height: toc2-head2, width: 100%, below: 0pt, {
+          place(top + left, text(font: t.sans-font, size: 7pt, weight: "bold", tracking: 0.26em,
+            fill: c-deep, "CONTENTS"))
+          place(top + left, dy: 4.6mm, rect(width: 100%, height: 0.8pt, fill: c-brand.transparentize(40%)))
+          place(top + left, dy: 4.6mm, rect(width: 26mm, height: 0.8pt, fill: c-high))
+        })
+      }
+      toc2-column(groups.slice(cuts.at(i), cuts.at(i + 1)), t, body-h - if i == 0 { toc2-head1 } else { toc2-head2 })
+    })
+  }
+}
 #let a5-toc-deep(meta, t, title: "차례") = {
   let body-h = t.trim.h - t.margin.top - t.margin.bottom
+  if meta.at("toc_pages", default: 2) > 2 { return a5-toc-deep-n(meta, t, title, meta.toc_pages) }
   page(header: none, footer: none, context {
     let groups = toc2-groups()
     let k = toc2-split(groups, (body-h - toc2-head1) / 1mm, (body-h - toc2-head2) / 1mm)
@@ -414,8 +476,8 @@
       place(top + left, hide(heading(level: 1, outlined: true, bookmarked: true, title)))
       [#metadata((kind: "chapter", title: title, label: info.label, num: info.num, chip: info.chip, author: summary)) <bf-ch>]
       // 겹치는 두 장의 색면(qc 가구 판정 회피 — part-band 와 같은 방식)
-      place(top + left, rect(width: 148mm, height: 106mm, fill: c-brand, stroke: none))
-      place(top + left, dy: 104mm, rect(width: 148mm, height: 106mm, fill: c-brand, stroke: none))
+      place(top + left, rect(width: TT.trim.w, height: TT.trim.h / 2 + 1mm, fill: c-brand, stroke: none))
+      place(top + left, dy: TT.trim.h / 2 - 1mm, rect(width: TT.trim.w, height: TT.trim.h / 2 + 1mm, fill: c-brand, stroke: none))
       // 오른쪽 위 큰 번호(옅게)
       let big = if info.num != none { numpad(info.num) } else if info.label != none and info.label.starts-with("APPENDIX ") { info.label.slice(9) } else { "" }
       place(top + right, dx: -12mm, dy: 22mm, text(font: TT.display-font, size: 96pt, weight: "bold",
@@ -529,8 +591,8 @@
     [#metadata((kind: "part", label: label, title: body)) <bf-part>]
     // 전면 색면을 겹치는 두 장으로 — 판형과 같은 크기의 사각형 한 장은 qc 의 가구(모든 면 흰 바탕) 지문과
     // 같아져 전면 도판으로 인식되지 않는다(pagemetrics.collect_furniture).
-    place(top + left, rect(width: 148mm, height: 106mm, fill: c-brand, stroke: none))
-    place(top + left, dy: 104mm, rect(width: 148mm, height: 106mm, fill: c-brand, stroke: none))
+    place(top + left, rect(width: TT.trim.w, height: TT.trim.h / 2 + 1mm, fill: c-brand, stroke: none))
+    place(top + left, dy: TT.trim.h / 2 - 1mm, rect(width: TT.trim.w, height: TT.trim.h / 2 + 1mm, fill: c-brand, stroke: none))
     place(top + left, dx: 16mm, dy: 74mm, block(width: 116mm, {
       set par(justify: false, first-line-indent: 0em, leading: 0.55em, spacing: 0pt)
       set text(font: TT.display-font, fill: white)
@@ -606,6 +668,15 @@
 // ---- ::: lead (빈 블록) = 이 자리에서 개면 — 앞부속 단독 면(저자 소개) 뒤에 쓴다 -----------------
 #let bf-lead(body) = { body; pagebreak(weak: true) }
 
+// ---- ::: cols = 소급수 참고문헌 블록(한 단, 8.6pt) — 목록이 긴 장의 참고자료를 줄여 싣는다 --------
+// 2026-12-07 복구: GPT6-Astra 2권 v3(2026-11-13 조판) 실측값(글자 8.6pt, 줄 9.65pt, 항목 사이 11.15pt)에 맞춤.
+#let bf-cols(body) = {
+  set text(size: 8.6pt)
+  set par(leading: 0.624em, spacing: 0.797em, first-line-indent: 0em)
+  v(2.05pt)
+  body
+}
+
 // ---- 표 열 배분: 열별 최대 자연 폭(한 줄 기준)을 12~64mm 로 잘라 fr 가중치로 --------------
 // 열 수가 많은 표(6열 이상)는 글자·안쪽 여백을 줄인다. 열 폭 하한 = 그 열에서 가장 긴 낱말(띄어쓰기
 // 단위) 폭 — 한글 낱말이 음절 중간에서 끊겨 "브랜/드"처럼 되는 것을 막는다(2026-09-26 GEO 책).
@@ -660,7 +731,7 @@
 
 // ---- 마스터 래퍼: base.book()에서 표지·속표지·목차·러닝푸터 교체 -----------------------
 #let book(meta: (:), tokens: (:), cover: none, toc: true, toc-title: "차례",
-          toc-cols: 1, body) = {
+          toc-cols: 1, front: none, body) = {
   let t = merged(tokens)
 
   set document(title: meta.at("title", default: "무제"), author: meta.at("author", default: "bookforge"))
@@ -783,6 +854,8 @@
   // pod: 표지를 따로 인쇄하므로 속표지가 1쪽 — 종이책 PDF 쪽 = 인쇄 쪽번호
   if pn-mode == "pod" { counter(page).update(1) }
   a5-title-page(meta, t)
+  // layout coauthor-basic(2026-12-19): 저자 소개 카드 면을 속표지와 차례 사이에 — build.py 가 front 로 넘긴다
+  if front != none { pagebreak(weak: true); front; pagebreak(weak: true) }
   if toc { a5-toc(meta, t, title: toc-title) }
   if pn-mode == none { counter(page).update(1) }
 
@@ -835,7 +908,133 @@
 }
 
 // 저자 소개는 장이 아닌 앞부속 면: 표제를 카드가 직접 그리고, 카드 뒤에서 개면한 뒤 본문 쪽번호를 1로 시작한다.
+// ---- 머리말(::: pull 머리말 → quote 로 내려온다): 앞부속 면. 제목이 "이름 | 맡은 장" 꼴이 아니고 머리말·서문이면 이 면으로.
+// 2026-12-07 복구: GPT6-Astra 2권 v3(2026-11-13 조판) 실측 — 표지 글자 8.5pt, 제목 16.5pt, 본문 9.8pt·줄 20.55pt·문단 사이 한 줄.
+#let preface-page(title, body) = {
+  {
+    block(width: 100%, above: 0pt, below: 0pt, {
+      set par(justify: false, first-line-indent: 0em, spacing: 0pt)
+      text(font: TT.display-font, size: 8.5pt, weight: "bold", tracking: 0.286em, fill: c-deep, "PREFACE")
+      v(27.2pt)
+      text(font: TT.display-font, size: 16.5pt, weight: "bold", fill: TT.ink, plain-text(title))
+      v(24.7pt)
+    })
+    set text(font: TT.sans-font, size: 9.8pt, fill: TT.ink)
+    // book.json "preface_spacing"(pt): 서문이 한 면을 조금 넘길 때 문단 사이를 줄인다(없으면 종전 36.19pt)
+    set par(justify: true, first-line-indent: 0em, leading: 15.64pt, spacing: meta.at("preface_spacing", default: 36.19) * 1pt)
+    body
+  }
+  pagebreak(weak: true)
+}
+
+// ---- 저자 소개 면 '프로필' 디자인 (book.json "author_card_style": "profile" 일 때만. 기본은 아래 상자형 카드 그대로)
+// 2026-12-08 GPT6-Astra 4권: 임수진 저자가 낸 소개 면 디자인을 A5 로 옮김 — 금색 AUTHOR 머리, 큰 제목, 왼쪽 사진,
+// 이름·직함 두 줄, 금색 세로줄이 붙은 소개 글, 줄로 나눈 약력. 카드 본문 구조: 첫 문단 = 직함(줄바꿈으로 두 줄),
+// 그 뒤 문단 = 소개 글, "약력" 문단 = 이름표(그리지 않고 디자인이 대신 찍음), 목록 = 약력 줄.
+#let pf-gold = rgb("#b0803f")
+#let pf-gold-text = rgb("#876024")   // 작은 글자용: 원래 금색은 흰 바탕 대비 3.5 라 4.5 이상으로 낮춤
+#let pf-rule = rgb("#dee4e9")
+#let pf-teal = rgb("#20656d")
+#let pf-serif = ("Noto Serif KR", "KoPubWorldDotum")
+#let author-profile(name, role, photo, body) = context {
+  let W = TT.trim.w - TT.margin.left - TT.margin.right
+  let H = TT.trim.h - TT.margin.top - TT.margin.bottom
+  let kids = if body.has("children") { body.children } else { (body,) }
+  let items = kids.filter(c => c.func() == list.item).map(c => c.body)
+  let groups = ((),)
+  for c in kids {
+    if c.func() == list.item { continue }
+    if c.func() == parbreak { groups.push(()) } else { groups.at(-1).push(c) }
+  }
+  groups = groups.filter(g => plain-text(g.join()).trim() not in ("", "약력"))
+  let r1 = none
+  let r2 = none
+  let bio = ()
+  if groups.len() > 0 {
+    let g = groups.at(0)
+    let k = g.position(c => c.func() == linebreak)
+    if k != none { r1 = g.slice(0, k).join(); r2 = g.slice(k + 1).join() } else { r1 = g.join() }
+    bio = groups.slice(1).map(g => g.join())
+  }
+  let rm = if role != none { role.match(regex("^(제?[0-9]+장|부록\s*[A-Z])")) } else { none }
+  let tag = if rm != none { rm.text + " 집필" } else { role }
+  let hr = block(width: 100%, height: 0.6pt, fill: pf-rule, above: 0pt, below: 0pt)
+  let head = {
+    set par(justify: false, first-line-indent: 0em, leading: 0.5em, spacing: 0pt)
+    text(font: TT.sans-font, size: 7pt, weight: "medium", tracking: 0.34em, fill: pf-gold-text, "AUTHOR")
+    v(4.4mm)
+    text(font: pf-serif, size: 19pt, weight: "bold", fill: c-deep, "저자 소개")
+    v(6.5mm)
+    hr
+    v(8mm)
+  }
+  let ident = {
+    set par(justify: false, first-line-indent: 0em, leading: 0.55em, spacing: 0pt)
+    text(font: pf-serif, size: 16pt, weight: "bold", fill: c-deep, name)
+    if tag != none { h(3mm); text(font: TT.sans-font, size: 7pt, weight: "bold", tracking: 0.12em, fill: rgb("#5b6a78"), tag) }
+    if r1 != none { v(5.5mm); text(font: TT.sans-font, size: 8.6pt, weight: "bold", fill: pf-teal, r1) }
+    if r2 != none { v(2.8mm); text(font: TT.sans-font, size: 8pt, weight: "medium", fill: rgb("#5b6a78"), r2) }
+  }
+  let biobox(s) = if bio.len() == 0 { none } else {
+    block(width: 100%, stroke: (left: 1.3pt + pf-gold), inset: (left: 4.5mm, y: 0.6mm), above: 0pt, below: 0pt, {
+      set text(font: pf-serif, size: s, weight: "regular", fill: rgb("#2f3b47"))
+      set par(justify: true, first-line-indent: 0em, leading: 0.82em, spacing: 1.25em)
+      bio.join(parbreak())
+    })
+  }
+  // 사진 칸 32×39mm: 가장 작은 저자 사진(377×484px)도 300dpi 가까이 나오는 크기(36×44mm 에서는 266dpi)
+  let pw = 32mm
+  let ph = 39mm
+  let pic = if photo != none { box(clip: true, image("../../assets/" + photo, width: pw, height: ph, fit: "cover")) } else { none }
+  let side-w = if photo != none { W - pw - 8mm } else { W }
+  let rows(pad) = {
+    set par(justify: false, first-line-indent: 0em, leading: 0.5em, spacing: 0pt)
+    text(font: TT.sans-font, size: 7.4pt, weight: "bold", tracking: 0.5em, fill: c-deep, "약력")
+    v(4.6mm)
+    hr
+    for it in items {
+      block(width: 100%, above: 0pt, below: 0pt, inset: (y: pad), breakable: false,
+        grid(columns: (2.2mm, 1fr), column-gutter: 4mm, align: (left + horizon, left + horizon),
+          rect(width: 2.2mm, height: 2.2mm, fill: pf-gold),
+          { set par(justify: false, first-line-indent: 0em, leading: 0.6em)
+            text(font: TT.sans-font, size: 8.6pt, weight: "medium", fill: rgb("#33404c"), it) }))
+      hr
+    }
+  }
+  // 소개 글이 사진 옆 칸에 들어가면 옆에, 길면 사진·이름 아래 판면 폭 전체로 내린다
+  let compose(s, pad, side) = {
+    head
+    if side {
+      grid(columns: if pic != none { (pw, 1fr) } else { (1fr,) }, column-gutter: 8mm, align: left + top,
+        ..(if pic != none { (pic,) } else { () }),
+        { v(1.5mm); ident; if bio.len() > 0 { v(6.5mm); biobox(s) } })
+    } else {
+      grid(columns: if pic != none { (pw, 1fr) } else { (1fr,) }, column-gutter: 8mm, align: (left + top, left + horizon),
+        ..(if pic != none { (pic,) } else { () }), ident)
+      v(7mm)
+      biobox(s)
+    }
+    if items.len() > 0 { v(9mm); rows(pad) }
+  }
+  let side = measure(block(width: side-w, { ident; if bio.len() > 0 { v(6.5mm); biobox(8.8pt) } })).height <= ph + 14mm
+  let pick = none
+  for s in (8.8, 8.6, 8.4, 8.2, 8.0, 7.8, 7.6, 7.4) {
+    for p in (4.4, 3.8, 3.2, 2.6, 2.1, 1.7, 1.4) {
+      if pick == none and measure(block(width: W, compose(s * 1pt, p * 1mm, side))).height <= H - 1mm { pick = (s, p) }
+    }
+  }
+  if pick == none { pick = (7.4, 1.4) }
+  block(width: 100%, above: 0pt, below: 0pt, compose(pick.at(0) * 1pt, pick.at(1) * 1mm, side))
+}
+
 #let author-card(title, body) = {
+  if title != none and plain-text(title).trim() in ("머리말", "서문") { return preface-page(title, body) }
+  if title != none and meta.at("author_card_style", default: "box") == "profile" {
+    let ps = plain-text(title).split(" | ")
+    let nm = ps.at(0).trim()
+    let ph = meta.at("author_photos", default: (:)).at(nm, default: meta.at("author_photo", default: none))
+    return { author-profile(nm, if ps.len() > 1 { ps.slice(1).join(" | ").trim() } else { none }, ph, body); pagebreak(weak: true) }
+  }
   // 공저 카드 제목 = "이름 | 맡은 장" (예: "정현정 | 제1장 CEO가 알아야 할 GPT-6 Astra")
   let parts = if title != none { plain-text(title).split(" | ") } else { () }
   let name = if parts.len() > 0 { parts.at(0).trim() } else { none }

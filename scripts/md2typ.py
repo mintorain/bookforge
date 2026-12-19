@@ -346,6 +346,23 @@ def convert_chapter(md_path: Path, out_path: Path, title: str, summary: str | No
         parts.insert(1, f'#bf-chapter("{content_escape(title)}"{s})\n')
     out_path.write_text("\n".join(parts), encoding="utf-8")
 
+def convert_front(md_path: Path, out_path: Path, img_prefix: str = "../../assets/") -> None:
+    """앞부속(저자 소개 카드 등) 원고 → Typst. 장 머리(bf-chapter)를 만들지 않는다 —
+    장 시작 면·차례 행·쪽번호 되감기가 생기면 안 되는 면이다(layout coauthor-basic)."""
+    md = md_path.read_text(encoding="utf-8")
+    ctx = {"chapter_emitted": True, "title_raw": "", "summary": None,
+           "img_prefix": img_prefix, "diagrams_dir": None, "fig_widths": None}
+    parts = ['#import "../_style/theme.typ": *\n']
+    for seg in split_callouts(md):
+        if seg[0] == "md":
+            parts.append(render_tokens(MD.parse(seg[1]), ctx))
+        else:
+            _, kind, title_c, body = seg
+            inner = render_tokens(MD.parse(body), ctx).strip()
+            targ = f"title: [{esc(title_c)}], " if title_c else ""
+            parts.append(f'#bf-callout(kind: "{kind}", {targ})[{inner}]\n'.replace(", )", ")"))
+    out_path.write_text("\n".join(parts), encoding="utf-8")
+
 if __name__ == "__main__":
     src, dst = Path(sys.argv[1]), Path(sys.argv[2])
     title = sys.argv[3] if len(sys.argv) > 3 else src.stem

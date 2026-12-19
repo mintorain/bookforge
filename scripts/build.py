@@ -83,7 +83,7 @@ def render_diagrams(book_dir: Path, book: dict):
 
 def build_typst(book_dir: Path, book: dict, outline: dict, style_dir: Path, tokens: dict):
     sys.path.insert(0, str(SKILL / "scripts"))
-    from md2typ import convert_chapter
+    from md2typ import convert_chapter, convert_front
 
     ts = book_dir / "typeset"
     style_snap = ts / "_style"
@@ -126,12 +126,28 @@ def build_typst(book_dir: Path, book: dict, outline: dict, style_dir: Path, toke
                            encoding="utf-8")
         includes.append(f'#include "chapters/{dst.name}"')
 
-    main = "\n".join([
-        '#import "_style/theme.typ": *',
-        "#show: book.with(meta: meta, tokens: theme-tokens, cover: make-cover(meta), toc: true)",
-        *includes,
-        "#colophon(meta, TT)",
-    ])
+    # book.json "layout" (2026-12-19, 두온 기본 구조). 저자 소개 카드 원고는 outline.json "front".
+    #   "coauthor-basic": 속표지 → 저자 소개 → 차례 → 본문. 표지·판권면은 싣지 않는다.
+    #   "solo-basic": 표지 → 저자 소개 → 차례 → 본문(프롤로그·장·에필로그) → 판권.
+    #                 속표지는 theme 이 book.json "title_page" 로 정한다. 뒷표지는 마무리 단계에서 붙인다.
+    # layout 이 없으면 종전 그대로(표지 → 속표지 → 차례 → 본문 → 판권).
+    layout = book.get("layout")
+    if layout in ("coauthor-basic", "solo-basic"):
+        front_arg = ""
+        if outline.get("front"):
+            fsrc = book_dir / "chapters" / outline["front"]
+            if not fsrc.exists():
+                die(f"front file missing: {fsrc}")
+            fdst = chap_out / "_front.typ"
+            convert_front(fsrc, fdst)
+            front_arg = ', front: include "chapters/_front.typ"'
+        cover_arg = "none" if layout == "coauthor-basic" else "make-cover(meta)"
+        head = f"#show: book.with(meta: meta, tokens: theme-tokens, cover: {cover_arg}, toc: true{front_arg})"
+        tail = [] if layout == "coauthor-basic" else ["#colophon(meta, TT)"]
+    else:
+        head = "#show: book.with(meta: meta, tokens: theme-tokens, cover: make-cover(meta), toc: true)"
+        tail = ["#colophon(meta, TT)"]
+    main = "\n".join(['#import "_style/theme.typ": *', head, *includes, *tail])
     (ts / "main.typ").write_text(main, encoding="utf-8")
 
     out = book_dir / "draft" / "book.pdf"
