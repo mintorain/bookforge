@@ -991,7 +991,14 @@
   else { callout(kind: kind, title: title, t: TT, body) }
 }
 #let bf-stat(value, label) = stat(value, label, t: TT)
-#let bf-fig(path, caption: none, source: none, width: 100%) = bookfig(path, caption: caption, source: source, width: width, t: TT)
+// 매뉴얼북 화면 그림(2026-12-20): book.json "figure_width_pct"(예: 75)는 전폭 그림만 줄이고(도해 사이드카 mm 폭은 그대로),
+// "figure_placement": "inline" 이면 그림을 떠다니게 하지 않고 본문 그 자리(따라 하기 단계 아래)에 둔다.
+#let bf-fig(path, caption: none, source: none, width: 100%) = {
+  let pct = meta.at("figure_width_pct", default: none)
+  let width = if width == 100% and pct != none { pct * 1% } else { width }
+  let placement = if meta.at("figure_placement", default: "auto") == "inline" { none } else { auto }
+  bookfig(path, caption: caption, source: source, width: width, placement: placement, t: TT)
+}
 // 표 위아래 = 격자 1행(문단·패널과 같은 리듬)
 // 짧은 표(판면 높이의 55% 이하)는 쪼개지 않는다 — 면 끝에 머리 행 + 한두 행만 남고 나머지가
 // 다음 면으로 넘어가는 모양을 막는다(2026-09-26 GEO 책). 긴 표는 쪼개되 머리 행이 반복된다.

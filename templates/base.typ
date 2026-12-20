@@ -120,13 +120,14 @@
 }
 
 // ---- figures ----------------------------------------------------------------
-#let bookfig(path, caption: none, source: none, width: 100%, t: (:)) = {
+#let bookfig(path, caption: none, source: none, width: 100%, placement: auto, t: (:)) = {
   let t = merged(t)
   // placement: auto — 본문에서 가까운 상/하단으로 부동. bottom 고정은 도해가
   // 단독면으로 떨어질 때 상단 마진 아래가 통째로 비는 구멍을 만든다(시각 판정 C).
   // 인라인 배치는 도해 이월로 앞 면이 반백(G7-MID)이라 부동 자체는 유지.
+  // placement: none 이면 본문 그 자리(매뉴얼북 따라 하기 단계 옆). book.json "figure_placement": "inline"
   figure(
-    placement: auto,
+    placement: placement,
     image(path, width: width),
     caption: if caption != none {
       // 캡션·표·그림 규약: 그림 번호 없음, "▲ " + Light 7.5pt, 출처는 다음 줄 "출처 : <이름>"
